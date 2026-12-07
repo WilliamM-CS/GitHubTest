@@ -1,0 +1,9 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Only paths under a long private team key are open. Nothing at the top level can be listed or read.
+    match /t/{team}/{rest=**} {
+      allow read, write: if team.size() >= 24;
+    }
+  }
+}
