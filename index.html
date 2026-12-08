@@ -7,8 +7,8 @@
 <title>Workout Builder</title>
 <meta name="claude:search" content="A gym training app for two partners: a simple full-body or push-pull-legs program with animated demos and a muscle map for every exercise, effort-based weight suggestions, form checks, interval cardio that builds up, live partner sync, and progress screens with a body heat map and strength charts. Dark blue, black and gold theme with other themes to pick from.">
 <script>try{var s=JSON.parse(localStorage.getItem('wb-settings')||'{}');if(s.skin)document.documentElement.dataset.skin=s.skin}catch(e){}</script>
-<script src="firebase-config.js?v=7"></script>
-<script src="backend.js?v=7"></script>
+<script src="firebase-config.js?v=8"></script>
+<script src="backend.js?v=8"></script>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-180.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -121,7 +121,7 @@ nav.tabs button[aria-current=page]{color:var(--ink);border-top-color:var(--acc)}
     <div class="step"><h3>Smith machine bar <small>for plate math</small></h3><div class="row"><input class="field" id="smithBar" inputmode="decimal" style="max-width:8em"><span class="small mute" id="smithU"></span></div><p class="small mute">Most Smith bars are counterbalanced, so they count as 10-25 lb. Check the sticker on yours.</p></div>
     <div class="step"><h3>Lightest weights</h3><div id="floors"></div></div>
     <div class="step"><h3>Exercises you skip</h3><div id="avoid"></div></div></details>
-  <details class="acc"><summary>Workout partner<small>Shared workouts</small></summary><div class="step"><div id="duoBox"></div></div></details>
+  <details class="acc"><summary>Your group<small>Invite people, who you train with</small></summary><div class="step"><div id="duoBox"></div></div></details>
   <details class="acc"><summary>Look and units<small>Theme, lb or kg</small></summary>
     <div class="step"><h3>Theme</h3><div class="swatches" id="skins"></div></div>
     <div class="step"><h3>Units</h3><div class="seg two" id="un"></div></div></details>
@@ -384,7 +384,7 @@ const DAY=864e5;
 const num=v=>{const n=parseFloat(v);return isFinite(n)?n:0};
 const fmtN=n=>String(Math.round(n*10)/10);
 
-let st={bwLog:[],noMachine:[],smithBar:'',recapSeen:0,sex:'',age:'',bw:'',pfSkip:false,skin:'midnight',onb:false,notes:{},floor:{},prog:'full',eq:EQPRE['Planet Fitness'],lv:'b',tm:60,goal:3,cd:'Stairmaster',un:'lb',avoid:[],duo:'',easyFrom:0,...LS.get('wb-settings',{})};
+let st={bwLog:[],noMachine:[],smithBar:'',recapSeen:0,sex:'',age:'',bw:'',pfSkip:false,skin:'midnight',onb:false,notes:{},floor:{},prog:'full',eq:EQPRE['Planet Fitness'],lv:'b',tm:60,goal:3,cd:'Stairmaster',un:'lb',avoid:[],duo:'',crew:null,easyFrom:0,...LS.get('wb-settings',{})};
 function fixSt(){['mu','auto','pt'].forEach(k=>delete st[k]);if(st.tm<45)st.tm=45;if(!Array.isArray(st.avoid))st.avoid=[];if(!st.notes||typeof st.notes!=='object')st.notes={};if(!st.floor||typeof st.floor!=='object')st.floor={};if(!SKINS.some(s=>s[0]===st.skin))st.skin='midnight';if(st.cd!=='none'&&!CDT[st.cd])st.cd='Stairmaster';if(!Array.isArray(st.bwLog))st.bwLog=[];if(!Array.isArray(st.noMachine))st.noMachine=[]}
 fixSt();
 let hist=LS.get('wb-hist',[]);
@@ -428,6 +428,7 @@ async function connect(){
   }catch(e){db=null;$('sync').textContent='Saved on this phone';renderDuo()}
 }
 
+window.addEventListener('wb-group',()=>renderDuo());
 /* ---------- partner sync ---------- */
 const duoRef=code=>db.doc('duos/'+code);
 const liveRef=(code,id)=>db.doc('duos/'+code+'/live/'+id);
@@ -447,13 +448,19 @@ async function createDuo(fixed){
 async function joinDuo(code){
   code=String(code||'').trim().toLowerCase();if(!/^[a-z0-9]{6}$/.test(code))return 'Codes are 6 letters and numbers.';
   const s=await duoRef(code).get();if(!s.exists)return 'No partner found with that code.';
-  const v=s.data();const m=[...new Set([...(v.members||[]),uid])].slice(0,4);
+  const v=s.data();const m=[...new Set([...(v.members||[]),uid])].slice(0,20);
   const nm=userNS&&userNS.displayName?await userNS.displayName():'';
   await duoRef(code).update({members:m,...(nm?{['names.'+uid]:nm}:{})});if(v.prog&&PROGS[v.prog])st.prog=v.prog;st.duo=code;saveSettings();listenDuo(code);return '';
 }
 function leaveDuo(){if(duoUnsub)duoUnsub();duoUnsub=null;Object.values(liveSubs).forEach(f=>f());liveSubs={};duo=null;st.duo='';saveSettings();renderAll()}
-function sharedPlan(){return cur?{id:cur.id,date:cur.date,day:cur.day,ex:cur.ex.map(e=>e.k),si:cur.slotIdx||null,wu:cur.wu,st:cur.st,by:uid,ts:Date.now(),cancelled:false}:null}
-function pushPlan(){if(!db||!st.duo||!cur)return;const p=sharedPlan();cur.planTs=p.ts;saveCur();enqueue(()=>duoRef(st.duo).update({plan:p}))}
+function plansAll(){const a=[];if(duo){if(duo.plans)Object.values(duo.plans).forEach(p=>{if(p&&p.id)a.push(p)});if(duo.plan&&duo.plan.id)a.push(duo.plan)}return a.sort((x,y)=>(y.ts||0)-(x.ts||0))}
+/* a workout someone else in the group started today that includes me */
+function planFor(){return plansAll().find(p=>!p.cancelled&&p.date===today()&&p.by!==uid&&(!Array.isArray(p.with)||p.with.includes(uid))&&(!cur||cur.id!==p.id)&&!hist.some(w=>w.id===p.id))||null}
+function hostPlan(){return cur?plansAll().find(p=>p.id===cur.id&&p.by!==uid)||null:null}
+const others=()=>duo?(duo.members||[]).filter(m=>m!==uid):[];
+const crewNow=()=>{const o=others();return (Array.isArray(st.crew)?st.crew:o).filter(m=>o.includes(m))};
+function sharedPlan(){return cur?{id:cur.id,date:cur.date,day:cur.day,ex:cur.ex.map(e=>e.k),si:cur.slotIdx||null,wu:cur.wu,st:cur.st,by:uid,with:(cur.with||[]).slice(),ts:Date.now(),cancelled:false}:null}
+function pushPlan(){if(!db||!st.duo||!cur||!(cur.with&&cur.with.length))return;const p=sharedPlan();cur.planTs=p.ts;saveCur();enqueue(()=>duoRef(st.duo).update({['plans.'+uid]:p}))}
 function pushLive(fin){
   if(!db||!st.duo||!uid)return;clearTimeout(liveT);
   const send=()=>{const body=cur?{pid:cur.id,ts:Date.now(),fin:!!fin,ex:cur.ex.map(e=>({k:e.k,s:e.sets.filter(s=>s.d).map(s=>({w:s.w,r:s.r,f:s.f||''}))}))}:{pid:'',ts:Date.now(),fin:!!fin,ex:[]};
@@ -465,27 +472,26 @@ function watchPartners(){
   (duo.members||[]).filter(m=>m!==uid).forEach(m=>{if(liveSubs[m])return;
     liveSubs[m]=liveRef(st.duo,m).onSnapshot(s=>{plive[m]=s.exists?s.data():null;renderPartnerLines()},()=>{})});
 }
-function renderPartnerLines(){
+async function renderPartnerLines(){
   if(!cur)return;
-  Object.entries(plive).forEach(async([m,v])=>{
-    const nm=await nameOf(m);
-    document.querySelectorAll('.plive[data-k]').forEach(el=>{
-      if(!v||v.pid!==cur.id){el.textContent='';return}
-      const e=(v.ex||[]).find(x=>String(x.k)===el.dataset.k);
-      el.innerHTML=e&&e.s.length?`<b>${esc(nm)}:</b> `+e.s.map(s=>`${+s.w?esc(s.w)+'×':''}${esc(s.r)}${s.f?' <small>'+esc(effName(s.f).toLowerCase())+'</small>':''}`).join(' · '):`<b>${esc(nm)}</b> hasn't logged this one yet.`;
-    });
-    const pb=$('pBanner');if(pb&&v&&v.pid===cur.id&&v.fin)pb.innerHTML=`<p class="note green">${esc(nm)} finished their workout.</p>`;
-  });
+  const act=Object.entries(plive).filter(([m,v])=>v&&v.pid===cur.id);
+  const nm={};for(const [m] of act)nm[m]=await nameOf(m);
+  if(!cur)return;
+  document.querySelectorAll('.plive[data-k]').forEach(el=>{
+    el.innerHTML=act.map(([m,v])=>{const e=(v.ex||[]).find(x=>String(x.k)===el.dataset.k);
+      return e&&e.s.length?`<div><b>${esc(nm[m])}:</b> `+e.s.map(s=>`${+s.w?esc(s.w)+'×':''}${esc(s.r)}${s.f?' <small>'+esc(effName(s.f).toLowerCase())+'</small>':''}`).join(' · ')+'</div>':`<div><b>${esc(nm[m])}</b> hasn't logged this one yet.</div>`}).join('')});
+  const pb=$('pBanner');if(pb){const f=act.filter(([m,v])=>v.fin).map(([m])=>nm[m]);pb.innerHTML=f.length?`<p class="note green">${esc(f.join(', '))} finished.</p>`:''}
 }
 function onDuo(){
   if(duo&&duo.prog&&PROGS[duo.prog]&&duo.prog!==st.prog){st.prog=duo.prog;saveSettings();renderSetup()}
-  if(duo&&duo.plan&&cur&&cur.id===duo.plan.id&&duo.plan.by!==uid){
-    if(duo.plan.cancelled&&!cur.partnerEnded){cur.partnerEnded=true;saveCur();renderPlan()}
-    else if(!duo.plan.cancelled&&duo.plan.ts>(cur.planTs||0)){
-      const si=Array.isArray(duo.plan.si)?duo.plan.si:null;
-      duo.plan.ex.forEach((k,i)=>{const e=cur.ex[i];const slot=si?si[i]:i;if(!e){if(DATA[k]){cur.ex.push(mkEx(k,cur.day,slot,slotLabel(cur.day,slot)));if(cur.slotIdx)cur.slotIdx[i]=slot}return}
+  const hp=hostPlan();
+  if(hp){
+    if(hp.cancelled&&!cur.partnerEnded){cur.partnerEnded=true;cur.planBy=hp.by;saveCur();renderPlan()}
+    else if(!hp.cancelled&&hp.ts>(cur.planTs||0)){
+      const si=Array.isArray(hp.si)?hp.si:null;
+      hp.ex.forEach((k,i)=>{const e=cur.ex[i];const slot=si?si[i]:i;if(!e){if(DATA[k]){cur.ex.push(mkEx(k,cur.day,slot,slotLabel(cur.day,slot)));if(cur.slotIdx)cur.slotIdx[i]=slot}return}
         if(e.k!==k&&!e.sets.some(s=>s.d)){cur.ex[i]=mkEx(k,cur.day,e.i,e.lab)}});
-      cur.planTs=duo.plan.ts;saveCur();renderPlan();
+      cur.planTs=hp.ts;saveCur();renderPlan();
     }
   }
   watchPartners();renderStart();renderDuo();
@@ -641,7 +647,9 @@ const easyActive=()=>st.easyFrom&&Date.now()-st.easyFrom<7*DAY;
 const easyDue=()=>!easyActive()&&hist.filter(w=>w.ts>(st.easyFrom||0)).length>=st.goal*5;
 function nextDay(){
   let last='';
-  if(duo&&duo.lastDay)last=duo.lastDay;else{const w=hist.find(h=>h.day);if(w)last=w.day}
+  const w=hist.find(h=>h.day);let lt=0;if(w){last=w.day;lt=w.ts}
+  if(duo&&duo.lastDays)crewNow().forEach(m=>{const x=duo.lastDays[m];if(x&&x.day&&x.ts>lt){last=x.day;lt=x.ts}});
+  else if(duo&&duo.lastDay&&(duo.lastTs||0)>lt)last=duo.lastDay;
   const O=ORDERS(),i=O.indexOf(last);return O[(i+1)%O.length];
 }
 
@@ -711,7 +719,7 @@ const ivLab=(T,v)=>T.b?`${fmtN(v[0])} mph · ${fmtN(v[1])}%`:`${T.a} ${fmtN(v[0]
 const ivTotal=p=>p.warm+p.cool+p.rounds*(p.work+p.rest);
 
 /* ---------- build ---------- */
-let ckApply=null,startMode='',ckState={feel:'',sore:[],shared:false,mode:'lift'},cdPick={t:'',min:30};
+let ckApply=null,startMode='',ckState={feel:'',sore:[],shared:false,mode:'lift',with:[]},cdPick={t:'',min:30};
 function mkEx(k,day,i,lab,nSets){
   const x=DATA[k],L=lvl(),s=suggest(x);let n=nSets||(x.m==='c'?L[3]:L[4]);let w=s.w,msg=s.msg,head=s.head;
   const C=ckApply||(cur&&cur.check)||null,g=m2g[x.pm[0]];
@@ -721,7 +729,7 @@ function mkEx(k,day,i,lab,nSets){
 }
 const isComp=(day,i)=>{const k=BYNAME[slotCands(day,i)[0]];return k!==undefined&&DATA[k].m==='c'};
 const defSets=(day,i)=>{const L=lvl();return isComp(day,i)?L[3]:L[4]};
-const secFor=(day,i,n)=>{const L=lvl(),rest=isComp(day,i)?L[7]:Math.max(45,L[7]-30);return (n*(40+rest)+60)*(duo?1.15:1)};
+const secFor=(day,i,n)=>{const L=lvl(),rest=isComp(day,i)?L[7]:Math.max(45,L[7]-30);return (n*(40+rest)+60)*(cur&&cur.with&&cur.with.length||crewNow().length?1.15:1)};
 const slotSec=(day,i)=>secFor(day,i,defSets(day,i));
 function timeBudget(day){const T=st.tm,warm=T<=60?6:8,str=T<=60?5:7;let cardio=st.cd==='none'||!CDT[st.cd]?0:(T<=45?8:T>=90?20:T>=75?15:12);
   let lift=T-warm-cardio-str;
@@ -753,7 +761,8 @@ function pickStretch(ks){
 function startWorkout(fromShared,check){
   ckApply=check||null;
   let day,ks,idxs,ns=[],wu,stc,id,date=today();
-  if(fromShared&&duo&&duo.plan){const p=duo.plan;day=p.day;ks=p.ex.slice();idxs=Array.isArray(p.si)&&p.si.length===ks.length?p.si.slice():ks.map((k,i)=>i);wu=p.wu||[];stc=p.st||[];id=p.id}
+  const sp=fromShared?planFor():null;if(fromShared&&!sp)fromShared=false;
+  if(sp){const p=sp;day=p.day;ks=p.ex.slice();idxs=Array.isArray(p.si)&&p.si.length===ks.length?p.si.slice():ks.map((k,i)=>i);wu=p.wu||[];stc=p.st||[];id=p.id}
   else{day=nextDay();const pv=preview(day);idxs=pv.map(p=>p[0]);ks=pv.map(p=>p[1]);ns=pv.map(p=>p[2]);wu=pickWarm(ks);stc=pickStretch(ks);id='w-'+Date.now()}
   const B=timeBudget(day);
   if(fromShared){const mine=planSlots(day);ns=idxs.map(i=>{const m=mine.find(x=>x.i===i);return m?m.n:0})}
@@ -762,7 +771,7 @@ function startWorkout(fromShared,check){
   const cd=cdT?{t:cdT,...cdPlan(cdT,B.cardio),res:[]}:null;
   if(cd&&check&&check.feel==='tired'){cd.rounds=Math.max(2,cd.rounds-1);cd.wi=bumpI(CDT[cdT],cd.wi,-1);cd.msg='Low-energy day: one less round, a step easier. '+cd.msg}
   ckApply=null;
-  cur={id,date,day,ts:Date.now(),...B,ex,wu,st:stc,cd,lv:st.lv,planTs:fromShared&&duo.plan?duo.plan.ts:0,slotIdx:idxs,check:check||null};
+  cur={id,date,day,ts:Date.now(),...B,ex,wu,st:stc,cd,lv:st.lv,planTs:sp?sp.ts:0,planBy:sp?sp.by:'',with:sp?[sp.by,...(sp.with||[])].filter(m=>m!==uid):(check&&check.with||[]),slotIdx:idxs,check:check||null};
   if(cd)cur.cardio=ivTotal(cd);
   saveCur();
   if(!fromShared)pushPlan();
@@ -902,13 +911,14 @@ function renderStart(){
       <button class="go" id="wzDone">Show my first workout</button></div>`;
     return;
   }
-  const c=consistency(),day=nextDay(),p=duo&&duo.plan;
+  const c=consistency(),day=nextDay(),p=planFor(),oth=others();
   if(!cur&&startMode==='check'){
     o.innerHTML=`<div class="panel ck"><h2>Quick check-in</h2><p class="small mute" style="margin:0">How do you feel today? The workout adjusts so you can train hard without getting hurt.</p>
       <div class="seg four" id="ckFeel">${[['great','Great'],['ok','Normal'],['sore','Sore'],['tired','Tired']].map(([v,l])=>`<button data-v="${v}" aria-pressed="${ckState.feel===v}">${l}</button>`).join('')}</div>
       ${ckState.feel==='sore'?`<div><p class="small" style="margin:0 0 6px">What's sore? Those get one less set and a step lighter.</p><div class="chips" id="ckSore">${MU.map(m=>`<button class="chip" data-v="${m[0]}" aria-pressed="${ckState.sore.includes(m[0])}">${esc(m[1])}</button>`).join('')}</div></div>`:''}
       ${ckState.feel==='tired'?'<p class="note gold" style="margin:0">Every exercise gets one less set and a step lighter, and cardio is a round shorter. Showing up still counts.</p>':''}
       ${ckState.feel==='great'?'<p class="note green" style="margin:0">Nice. If sets feel Easy, the app will move you up.</p>':''}
+      ${ckState.mode==='lift'&&!ckState.shared&&oth.length?`<div><h3 style="margin:4px 0 6px">Training with</h3><div class="chips" id="ckWith">${oth.map(m=>`<button class="chip" data-v="${esc(m)}" aria-pressed="${ckState.with.includes(m)}">${esc((duo&&duo.names&&duo.names[m])||m)}</button>`).join('')}</div><p class="small mute" style="margin:6px 0 0">${ckState.with.length?'They get a Join button and the same exercises, with their own weights.':'Nobody picked: this workout is just yours.'}</p></div>`:''}
       <button class="go" id="ckGo" ${ckState.feel?'':'disabled'}>${ckState.mode==='cardio'?'Start cardio':ckState.shared?'Join workout':'Start workout'}</button><button class="btn" id="ckBack">Back</button></div>`;return}
   if(!cur&&startMode==='cardio'){
     const mach=Object.keys(CDT).includes(cdPick.t)?cdPick.t:(CDT[st.cd]?st.cd:'Stairmaster');cdPick.t=mach;
@@ -922,7 +932,7 @@ function renderStart(){
      <div class="acts"><button class="btn pri" id="rcOk">Got it</button></div></div>`:'';
   const needAbout=!st.pfSkip&&(!st.sex||!num(st.bw)||!num(st.age))&&!cur;
   const aboutCard=needAbout?`<div class="panel" style="margin-bottom:16px"><h2>About you</h2><p class="small">Fill this in for better starting weights, recovery and cardio targets, and a body diagram that matches you.</p>${aboutForm('aboutStart')}<div class="acts"><button class="btn pri" id="aboutDone">Save</button><button class="btn" id="aboutSkip">Skip</button></div></div>`:'';
-  const partnerStarted=p&&!p.cancelled&&p.date===today()&&p.by!==uid&&(!cur||cur.id!==p.id)&&!hist.some(w=>w.id===p.id);
+  const partnerStarted=!!p;
   if(cur){
     o.innerHTML=partnerStarted?`<p class="note"><span data-pn></span> started a different workout today. <button class="btn" id="joinP">Switch to theirs</button></p>`:'';
   }else{
@@ -932,7 +942,7 @@ function renderStart(){
       <ol class="prev">${pv.map(([i,k])=>`<li>${esc(DATA[k].n)} <small>${esc(DATA[k].pm.join(', '))}</small></li>`).join('')}</ol>
       ${easyActive()?`<p class="note green">Easy week is on: a step lighter and one less set so your body can catch up.</p>`:easyDue()?`<p class="note gold">You've trained hard for about 5 weeks. An easy week now helps you keep improving without getting hurt. <button class="btn" id="easyGo">Start easy week</button></p>`:''}
       ${partnerStarted?`<p class="note"><span data-pn></span> already started ${esc(PROGRAM[p.day].name)} today. Join to do the same exercises with your own weights and rest.</p><button class="go" id="joinP">Join workout</button>`
-        :`<button class="go" id="startW">Start ${esc(PROGRAM[day].name)}${st.duo&&duo?' for both of us':''}</button>`}
+        :`<button class="go" id="startW">Start ${esc(PROGRAM[day].name)}</button>`}
       <div class="acts"><button class="btn" id="cdOnly">Cardio-only day</button></div>
     </div>`;
   }
@@ -1016,7 +1026,7 @@ function renderPlan(){
       <p class="small mute" style="margin:0">Saves the sets you logged and your cardio rounds. Next workout's weights and cardio come from this.</p>
       <div class="acts"><button class="btn pri" id="finish" style="min-height:52px;flex:1">Finish and save</button><button class="btn warnb" id="discard">Discard</button></div><p class="small" id="finMsg"></p></div>
       <p class="small mute">Demos and instructions from the public-domain <a href="https://github.com/yuhonas/free-exercise-db" target="_blank" rel="noopener" style="color:inherit">Free Exercise DB</a>.</p>`}
-  o.innerHTML=`<div class="wkhead"><div class="wkline"><div><h2>${esc(title)}</h2><div class="meta"><span id="clock"></span> <span id="prog">${doneSets} of ${allSets} sets</span>${p.ex.length?` · ${L[5]}-${L[6]} reps`:''}</div></div><button class="qbtn" data-tool="guide" aria-expanded="false" aria-label="How hard should sets feel">?</button></div>
+  o.innerHTML=`<div class="wkhead"><div class="wkline"><div><h2>${esc(title)}</h2><div class="meta">${p.with&&p.with.length?`With <span data-wn="${esc(p.with.join(','))}"></span> · `:''}<span id="clock"></span> <span id="prog">${doneSets} of ${allSets} sets</span>${p.ex.length?` · ${L[5]}-${L[6]} reps`:''}</div></div><button class="qbtn" data-tool="guide" aria-expanded="false" aria-label="How hard should sets feel">?</button></div>
     <div class="stepper" id="stepper"></div>
     <div class="drawer" data-d="guide" hidden><p class="small" style="margin:0 0 6px">After each set, tap how it felt. That's what picks your next weight.</p>${effGuide()}<p class="small mute" style="margin:0">${p.lv==='b'?'Aim for Good on most sets. Hard is fine on the last set.':'Aim for Good to Hard on working sets.'}</p></div>
     ${p.check&&p.check.feel==='tired'?'<p class="note gold">Low-energy day: everything is a little lighter today.</p>':''}
@@ -1026,7 +1036,8 @@ function renderPlan(){
     <div id="stepBody">${body}</div>
     <div class="stepnav"><div><button data-step="-1"${si===0?' disabled':''}>‹ Back</button>${si<S.length-1?`<button class="pri" data-step="1">Next: ${esc(S[si+1].lab)} ›</button>`:`<button class="pri" data-goto="0">Back to start</button>`}</div></div>`;
   renderStepper();loadImgs(o);tickClock();renderPartnerLines();
-  if(p.partnerEnded)o.querySelectorAll('[data-pend]').forEach(async el=>{el.textContent=await nameOf(duo&&duo.plan&&duo.plan.by)});
+  o.querySelectorAll('[data-wn]').forEach(async el=>{const ns=await Promise.all(el.dataset.wn.split(',').map(nameOf));el.textContent=ns.join(', ')});
+  if(p.partnerEnded)o.querySelectorAll('[data-pend]').forEach(async el=>{el.textContent=await nameOf(p.planBy)});
 }
 function goStep(j){if(!cur)return;const S=steps(cur);const prev=S[cur.step||0];if(prev&&prev.k==='warm'&&j>(cur.step||0))cur.wuDone=true;if(prev&&prev.k==='stretch'&&j>(cur.step||0))cur.stDone=true;
   cur.step=Math.max(0,Math.min(j,S.length-1));saveCur();renderPlan();window.scrollTo({top:0})}
@@ -1133,18 +1144,16 @@ function renderSetup(){
 }
 async function renderDuo(){
   const o=$('duoBox');
-  if(!db){o.innerHTML=`<p class="small mute">${window.WB_BACKEND==='firebase'?'Connecting…':'Partner sync needs a shared account. Each of you can still use the app on your own.'}</p>`;return}
-  if(window.WB_TEAM_MODE){const others=duo?(duo.members||[]).filter(m=>m!==uid):[];const ns=await Promise.all(others.map(nameOf));
-    o.innerHTML=`<p class="small">${others.length?'Linked with '+esc(ns.join(', '))+' automatically. When either of you starts a workout, the other gets a Join button, and you can see each other\'s sets.':'You are linked automatically. Your partner shows up here once they open the app on their phone.'}</p>`;return}
-  if(!st.duo){o.innerHTML=`<p class="small">Link up so you both get the same exercises each day. Each of you keeps your own weights, sets, reps and rest.</p>
-    <div class="acts"><button class="btn pri" id="duoNew">Create a partner code</button></div>
-    <p class="small" style="margin-top:12px">Or join with your partner's code:</p>
-    <div class="row"><input class="field" id="duoCode" maxlength="6" placeholder="6-letter code" autocapitalize="off" style="max-width:12em"><button class="btn" id="duoJoin">Join</button></div><p class="small" id="duoMsg"></p>`;return}
-  const others=duo?(duo.members||[]).filter(m=>m!==uid):[];
-  let who='Waiting for your partner to join.';
-  if(others.length){const ns=await Promise.all(others.map(nameOf));who='Linked with '+ns.join(', ')+'.'}
-  o.innerHTML=`<p class="small">Your partner code:</p><div class="code">${esc(st.duo.toUpperCase())}</div><p class="small">${esc(who)}</p>
-   <p class="small mute">Your partner opens this app, goes to Setup, and enters the code.</p><div class="acts"><button class="btn warnb" id="duoLeave">Unlink</button></div>`;
+  if(!db){o.innerHTML=`<p class="small mute">${window.WB_BACKEND==='firebase'?'Connecting…':'Group workouts need the online version of the app. You can still use it on your own.'}</p>`;return}
+  const G=window.WBG&&WBG.group(),oth=others(),ns=await Promise.all(oth.map(nameOf));
+  const link=window.WBG?WBG.inviteUrl():'';
+  o.innerHTML=`${G&&G.name?`<h3 style="margin:0 0 4px">${esc(G.name)}</h3>`:''}
+    <p class="small" style="margin-top:0">${oth.length?'In your group: You, '+esc(ns.join(', '))+'.':'Just you so far. Send the invite to the people you train with.'}</p>
+    ${G&&G.code?`<p class="small" style="margin-bottom:4px">Group code</p><div class="code">${esc(G.code)}</div>
+    <div class="acts"><button class="btn pri" id="grpShare">Share invite link</button><button class="btn" id="grpCopy">Copy link</button></div><p class="small" id="grpMsg"></p>
+    <p class="small mute">They open the link, pick Join, and type their name. Or they open the app and enter the code.</p>`:'<p class="small mute">Setting up your invite code…</p>'}
+    <p class="small mute">Before each workout, pick who you're training with. Only they get the Join button and see your sets.</p>
+    <div class="acts"><button class="btn" id="grpSwitch">Switch person on this phone</button><button class="btn warnb" id="grpLeave">Leave group</button></div>`;
 }
 function renderAll(){renderSetup();renderStart();renderPlan();renderProg();renderHist()}
 
@@ -1195,6 +1204,11 @@ new ResizeObserver(()=>{if($('v-prog').classList.contains('on'))drawStrength()})
 $('duoBox').addEventListener('click',async e=>{
   const t=e.target.closest('button');if(!t)return;
   try{
+    if(t.id==='grpShare'||t.id==='grpCopy'){const url=WBG.inviteUrl(),G=WBG.group();if(!url)return;
+      if(t.id==='grpShare'&&navigator.share){try{await navigator.share({title:'Workout Builder',text:`Join ${G.name||'my group'} on Workout Builder. Code: ${G.code}`,url})}catch(e){}return}
+      try{await navigator.clipboard.writeText(url);$('grpMsg').textContent='Link copied. Paste it in a text.'}catch(e){$('grpMsg').textContent=url}}
+    if(t.id==='grpSwitch'){if(t.dataset.sure)WBG.switchPerson();else{t.dataset.sure=1;t.textContent='Tap again to switch'}}
+    if(t.id==='grpLeave'){if(t.dataset.sure){try{if(duo){await duoRef(st.duo).update({members:(duo.members||[]).filter(m=>m!==uid)})}}catch(e){}WBG.leave()}else{t.dataset.sure=1;t.textContent='Tap again to leave'}}
     if(t.id==='duoNew'){t.disabled=true;await createDuo();renderAll()}
     if(t.id==='duoJoin'){const m=await joinDuo($('duoCode').value);if(m)$('duoMsg').textContent=m;else renderAll()}
     if(t.id==='duoLeave'){if(t.dataset.sure)leaveDuo();else{t.dataset.sure=1;t.textContent='Tap again to unlink'}}
@@ -1206,15 +1220,16 @@ $('start').addEventListener('click',e=>{if(onAbout(e))return;const t=e.target.cl
   if(t.id==='aboutSkip'){st.pfSkip=true;saveSettings();renderStart();return}
   const wz=t.closest('[data-wz]');if(wz){const f=wz.dataset.wz,v=t.dataset.v;if(f==='lv')st.lv=v;if(f==='goal'){st.goal=+v;if(+v<=3)st.prog='full'}if(f==='prog')st.prog=v;if(f==='eq')st.eq=EQPRE[v].slice();saveSettings();renderSetup();renderStart();return}
   if(t.id==='wzDone'){st.onb=true;saveSettings();renderStart();return}
-  if(t.id==='startW'||t.id==='joinP'){ckState={feel:'',sore:[],shared:t.id==='joinP',mode:'lift'};startMode='check';renderStart();window.scrollTo(0,0);return}
+  if(t.id==='startW'||t.id==='joinP'){ckState={feel:'',sore:[],shared:t.id==='joinP',mode:'lift',with:crewNow()};startMode='check';renderStart();window.scrollTo(0,0);return}
   if(t.id==='cdOnly'){startMode='cardio';renderStart();window.scrollTo(0,0);return}
   if(t.closest('#cdMach')){cdPick.t=t.dataset.v;renderStart();return}
   if(t.closest('#cdMin')){cdPick.min=+t.dataset.v;renderStart();return}
-  if(t.id==='cdNext'){ckState={feel:'',sore:[],shared:false,mode:'cardio'};startMode='check';renderStart();return}
+  if(t.id==='cdNext'){ckState={feel:'',sore:[],shared:false,mode:'cardio',with:[]};startMode='check';renderStart();return}
   if(t.closest('#ckFeel')){ckState.feel=t.dataset.v;if(ckState.feel!=='sore')ckState.sore=[];renderStart();return}
+  if(t.closest('#ckWith')){const v=t.dataset.v;ckState.with=ckState.with.includes(v)?ckState.with.filter(x=>x!==v):[...ckState.with,v];renderStart();return}
   if(t.closest('#ckSore')){const v=t.dataset.v;ckState.sore=ckState.sore.includes(v)?ckState.sore.filter(x=>x!==v):[...ckState.sore,v];t.setAttribute('aria-pressed',ckState.sore.includes(v));return}
   if(t.id==='ckBack'){startMode=ckState.mode==='cardio'&&startMode==='check'?'cardio':'';renderStart();return}
-  if(t.id==='ckGo'){const chk={feel:ckState.feel,sore:ckState.sore.slice()};startMode='';if(ckState.mode==='cardio')startCardio(cdPick.t,cdPick.min,chk);else startWorkout(ckState.shared,chk);return}
+  if(t.id==='ckGo'){const chk={feel:ckState.feel,sore:ckState.sore.slice(),with:ckState.with.slice()};if(ckState.mode==='lift'&&!ckState.shared&&others().length){st.crew=ckState.with.slice();saveSettings()}startMode='';if(ckState.mode==='cardio')startCardio(cdPick.t,cdPick.min,chk);else startWorkout(ckState.shared,chk);return}
   if(t.id==='rcOk'){st.recapSeen=consistency().ws;saveSettings();renderStart();return}
   if(t.id==='rcBwGo'){if(logBW($('rcBw').value)){t.textContent='Logged';$('rcBw').value=''}return}
   if(t.id==='easyGo'){st.easyFrom=Date.now();saveSettings();renderStart()}
@@ -1272,10 +1287,10 @@ planEl.addEventListener('click',e=>{
     const dur=Math.round((Date.now()-cur.ts)/60000),cdm=c?Math.min(dur,ivTotal(cur.cd)):0,kg=kgBW();
     const w={id:cur.id,ts:cur.ts,day:cur.day,kind:cur.kind||'',T:cur.T,un:st.un,ex,cardio:c,lv:cur.lv,pr:prs,dur,kcal:kg&&dur?Math.round(kg*(5*Math.max(0,dur-cdm)+8*cdm)/60):0};
     saveWorkout(w);pushLive(true);
-    if(db&&st.duo&&cur.day)enqueue(()=>duoRef(st.duo).update({lastDay:cur.day,lastTs:Date.now()}));
+    if(db&&st.duo&&cur.day)enqueue(()=>duoRef(st.duo).update({['lastDays.'+uid]:{day:cur.day,ts:Date.now()}}));
     cur=null;saveCur();wake(false);renderAll();document.querySelector('nav.tabs button[data-v=prog]').click();showProg('week');return}
   if(t.id==='discard'){if(t.dataset.sure){
-      if(db&&st.duo&&duo&&duo.plan&&duo.plan.id===cur.id&&duo.plan.by===uid){const p={...duo.plan,cancelled:true,ts:Date.now()};enqueue(()=>duoRef(st.duo).update({plan:p}))}
+      const mp=duo&&duo.plans&&duo.plans[uid];if(db&&st.duo&&mp&&mp.id===cur.id){const p={...mp,cancelled:true,ts:Date.now()};enqueue(()=>duoRef(st.duo).update({['plans.'+uid]:p}))}
       cur=null;saveCur();pushLive(true);wake(false);renderStart();renderPlan()}else{t.dataset.sure=1;t.textContent='Tap again to discard'}return}
 });
 $('histList').onclick=e=>{const b=e.target.closest('[data-del]');if(!b)return;if(b.dataset.sure){delWorkout(b.dataset.del);renderHist();renderProg();renderStart()}else{b.dataset.sure=1;b.textContent='Tap again to delete'}};
