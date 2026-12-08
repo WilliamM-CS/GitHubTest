@@ -258,7 +258,7 @@ button{-webkit-tap-highlight-color:transparent;transition:transform .08s ease,ba
 button:active:not(:disabled){transform:scale(.97)}
 .acc>div,.acc>.step{animation:fadeUp .18s ease-out}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
-.aims{display:grid;gap:8px;grid-template-columns:repeat(2,minmax(0,1fr))}
+.aims{display:grid;gap:8px}
 .aims button{display:grid;align-content:start;gap:2px;text-align:left;padding:12px 14px;border-radius:14px;border:1.5px solid var(--line);background:var(--card2);cursor:pointer;color:inherit}
 .aims button b{font:800 20px/1.1 "Barlow Condensed",sans-serif}.aims button span{font-size:13px;color:var(--mute)}
 .aims button[aria-pressed=true]{border-color:var(--acc-hi);background:var(--acc2)}.aims button[aria-pressed=true] b{color:var(--acc-hi)}
@@ -423,8 +423,9 @@ const DAY=864e5;
 const num=v=>{const n=parseFloat(v);return isFinite(n)?n:0};
 const fmtN=n=>String(Math.round(n*10)/10);
 
-let st={bwLog:[],noMachine:[],smithBar:'',recapSeen:0,sex:'',age:'',bw:'',pfSkip:false,skin:'midnight',onb:false,notes:{},floor:{},prog:'full',eq:EQPRE['Planet Fitness'],lv:'b',tm:60,goal:3,cd:'Stairmaster',un:'lb',avoid:[],duo:'',crew:null,aim:'muscle',alert:{sound:true,vib:true,warn:true,turn:true,notify:false},plated:[],unplated:[],uname:'',utok:'',share:false,friends:[],easyFrom:0,...LS.get('wb-settings',{})};
-function fixSt(){['mu','auto','pt'].forEach(k=>delete st[k]);if(st.tm<45)st.tm=45;if(!Array.isArray(st.avoid))st.avoid=[];if(!st.notes||typeof st.notes!=='object')st.notes={};if(!st.floor||typeof st.floor!=='object')st.floor={};if(!SKINS.some(s=>s[0]===st.skin))st.skin='midnight';if(st.cd!=='none'&&!CDT[st.cd])st.cd='Stairmaster';if(!Array.isArray(st.bwLog))st.bwLog=[];if(!Array.isArray(st.noMachine))st.noMachine=[];if(!st.alert||typeof st.alert!=='object')st.alert={sound:true,vib:true,warn:true,turn:true,notify:false};['plated','unplated','friends'].forEach(k=>{if(!Array.isArray(st[k]))st[k]=[]});if(!['strength','muscle','lean','fatloss','endurance','general'].includes(st.aim))st.aim='muscle'}
+let st={bwLog:[],noMachine:[],smithBar:'',recapSeen:0,sex:'',age:'',bw:'',pfSkip:false,skin:'midnight',onb:false,notes:{},floor:{},prog:'full',eq:EQPRE['Planet Fitness'],lv:'b',tm:60,goal:3,cd:'Stairmaster',un:'lb',avoid:[],duo:'',crew:null,aim:'lean',alert:{sound:true,vib:true,warn:true,turn:true,notify:false},plated:[],unplated:[],uname:'',utok:'',share:false,friends:[],easyFrom:0,...LS.get('wb-settings',{})};
+const AIM_OK=['strength','lean','fatloss'];
+function fixSt(){['mu','auto','pt'].forEach(k=>delete st[k]);if(st.tm<45)st.tm=45;if(!Array.isArray(st.avoid))st.avoid=[];if(!st.notes||typeof st.notes!=='object')st.notes={};if(!st.floor||typeof st.floor!=='object')st.floor={};if(!SKINS.some(s=>s[0]===st.skin))st.skin='midnight';if(st.cd!=='none'&&!CDT[st.cd])st.cd='Stairmaster';if(!Array.isArray(st.bwLog))st.bwLog=[];if(!Array.isArray(st.noMachine))st.noMachine=[];if(!st.alert||typeof st.alert!=='object')st.alert={sound:true,vib:true,warn:true,turn:true,notify:false};['plated','unplated','friends'].forEach(k=>{if(!Array.isArray(st[k]))st[k]=[]});if(!AIM_OK.includes(st.aim))st.aim=st.aim==='endurance'||st.aim==='general'?'fatloss':'lean'}
 fixSt();
 let hist=LS.get('wb-hist',[]);
 let cur=LS.get('wb-cur',null);if(cur&&(!Array.isArray(cur.ex)||!cur.day))cur=null;
@@ -433,12 +434,9 @@ let progTab='week';
 let DATA=[],BYNAME={},db=null,uid=null,col=null,userNS=null,duo=null,duoUnsub=null,names={},plive={},liveSubs={};
 /* training goal: changes rep range, rest and sets on top of the level */
 const AIMS={strength:{lab:'Get stronger',sub:'Higher maxes. Heavy weights, 4-8 reps, long rest',reps:{b:[6,8],i:[5,8],e:[4,6]},rest:60,setsC:1,cardio:-2},
-  muscle:{lab:'Build muscle',sub:'Bigger muscles. Moderate weights, 8-12 reps',reps:null,rest:0,setsC:0,cardio:0},
-  lean:{lab:'Lean and strong',sub:'Lose fat, get stronger, add muscle without bulking',reps:null,split:{b:{c:[8,10],o:[10,15]},i:{c:[6,10],o:[10,15]},e:{c:[6,10],o:[10,15]}},rest:-15,setsC:0,cardio:3},
-  fatloss:{lab:'Lose weight',sub:'Keep muscle while the scale drops. Short rest, extra cardio',reps:{b:[10,12],i:[8,12],e:[8,12]},rest:-30,setsC:0,cardio:6},
-  endurance:{lab:'Endurance',sub:'Last longer. Light weights, 15-20 reps, quick rest',reps:{b:[15,20],i:[15,20],e:[15,20]},rest:-40,setsC:0,cardio:4},
-  general:{lab:'General fitness',sub:'Stay healthy and active. A bit of everything',reps:{b:[10,15],i:[8,15],e:[8,15]},rest:-15,setsC:0,cardio:2}};
-const aimOf=()=>AIMS[st.aim]||AIMS.muscle;
+  lean:{lab:'Get leaner',sub:'Lose fat, get stronger, add muscle without bulking',reps:null,split:{b:{c:[8,10],o:[10,15]},i:{c:[6,10],o:[10,15]},e:{c:[6,10],o:[10,15]}},rest:-15,setsC:0,cardio:3},
+  fatloss:{lab:'Stay in shape / lose weight',sub:'Scale down, keep your muscle. Short rest, extra cardio',reps:{b:[10,12],i:[8,12],e:[8,12]},rest:-30,setsC:0,cardio:6}};
+const aimOf=()=>AIMS[st.aim]||AIMS.lean;
 function aimAdj(l){if(!l)return l;const a=aimOf(),o=l.slice();if(a.reps)[o[5],o[6]]=a.reps[l[0]];o[7]=Math.max(45,l[7]+a.rest);o[3]=Math.min(5,l[3]+a.setsC);return o}
 const lvl=()=>aimAdj(LV.find(l=>l[0]===st.lv)||LV[0]);
 /* rep range for one exercise: Lean and strong keeps big lifts heavy and smaller ones lighter */
