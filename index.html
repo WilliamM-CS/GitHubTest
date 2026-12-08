@@ -434,10 +434,12 @@ let DATA=[],BYNAME={},db=null,uid=null,col=null,userNS=null,duo=null,duoUnsub=nu
 /* training goal: changes rep range, rest and sets on top of the level */
 const AIMS={strength:{lab:'Get stronger',sub:'Heavier weights, fewer reps, longer rest',reps:{b:[6,8],i:[5,8],e:[4,6]},rest:60,setsC:1,cardio:-2},
   muscle:{lab:'Build muscle',sub:'Moderate weights, 8-12 reps',reps:null,rest:0,setsC:0,cardio:0},
-  lean:{lab:'Lean and toned',sub:'Lighter weights, 12-15 reps, shorter rest, more cardio',reps:{b:[12,15],i:[12,15],e:[12,15]},rest:-30,setsC:0,cardio:4}};
+  lean:{lab:'Lean and strong',sub:'Lose fat, get stronger, add muscle without bulking',reps:null,split:{b:{c:[8,10],o:[10,15]},i:{c:[6,10],o:[10,15]},e:{c:[6,10],o:[10,15]}},rest:-15,setsC:0,cardio:3}};
 const aimOf=()=>AIMS[st.aim]||AIMS.muscle;
 function aimAdj(l){if(!l)return l;const a=aimOf(),o=l.slice();if(a.reps)[o[5],o[6]]=a.reps[l[0]];o[7]=Math.max(45,l[7]+a.rest);o[3]=Math.min(5,l[3]+a.setsC);return o}
 const lvl=()=>aimAdj(LV.find(l=>l[0]===st.lv)||LV[0]);
+/* rep range for one exercise: Lean and strong keeps big lifts heavy and smaller ones lighter */
+function rr(x,L){L=L||lvl();const a=aimOf(),sp=a.split&&a.split[L[0]];if(sp&&x)return (x.m==='c'?sp.c:sp.o).slice();return [L[5],L[6]]}
 const lvOf=id=>{const l=LV.find(l=>l[0]===id);return l?aimAdj(l):lvl()};
 const applySkin=()=>{document.documentElement.dataset.skin=st.skin;const m=document.querySelector('meta[name=theme-color]');if(m)m.content=getComputedStyle(document.documentElement).getPropertyValue('--bg').trim()||'#070b16'};
 applySkin();
@@ -653,7 +655,7 @@ const RATIO={press:{m:[.45,.22],d:[.15,.07]},ohp:{m:[.28,.13],d:[.10,.05]},pull:
 function startGuess(x){
   const bw=num(st.bw);if(!bw||isBW(x))return 0;
   const R=RATIO[pattern(x)]||RATIO.gen,kind=isDB(x)?'d':(x.e==='smith'&&R.s)?'s':'m',r=(R[kind]||R.m)[st.sex==='f'?1:0];
-  const lm={b:1,i:1.35,e:1.7}[st.lv]||1,low=lvl()[5];let w=bw*r*lm*0.8*(1+10/30)/(1+low/30);
+  const lm={b:1,i:1.35,e:1.7}[st.lv]||1,low=rr(x)[0];let w=bw*r*lm*0.8*(1+10/30)/(1+low/30);
   if(x.e==='barbell')w=Math.max(w,st.un==='kg'?20:45);
   return snapW(x,w);
 }
@@ -733,7 +735,7 @@ function lastFor(name){for(const w of hist){const e=w.ex.find(x=>x.n===name);if(
 const e1=(w,r)=>w*(1+r/30);
 function bestE1(name){let b=0;for(const w of hist)for(const e of w.ex)if(e.n===name)for(const s of e.sets)if(+s.w>0&&s.f!=='bad')b=Math.max(b,e1(+s.w,+s.r));return b}
 function suggest(x){
-  const L=lvl(),top=L[6],low=L[5],last=lastFor(x.n),u=st.un,ago=last?Math.round((Date.now()-last.ts)/DAY):0;
+  const L=lvl(),[low,top]=rr(x,L),last=lastFor(x.n),u=st.un,ago=last?Math.round((Date.now()-last.ts)/DAY):0;
   if(!last){const g=startGuess(x);if(g)return {w:g,r:low,up:false,head:`Starting guess: ${fmtN(g)} ${u} × ${low}`,msg:`Based on your bodyweight${st.sex?', sex':''} and level. If set 1 feels Easy, it moves you up right away.`};return {w:'',r:low,msg:'',head:isBW(x)?`Aim for ${low}-${top} reps`:'New exercise: find your weight',up:false}}
   const sets=last.e.sets.map(s=>({w:+s.w||0,r:+s.r||0,f:s.f||'good'}));
   if(isBW(x)||!sets.some(s=>s.w>0)){const clean=sets.filter(s=>s.f!=='bad'),mx=Math.max(0,...clean.map(s=>s.r));const easy=clean.some(s=>s.f==='easy');
@@ -843,7 +845,7 @@ function startCardio(t,min,check){
 
 /* ---------- live set coaching ---------- */
 function adapt(i,j,cardEl){
-  const e=cur.ex[i],x=DATA[e.k],s=e.sets[j],L=lvOf(cur.lv),low=L[5],top=L[6],u=st.un;
+  const e=cur.ex[i],x=DATA[e.k],s=e.sets[j],L=lvOf(cur.lv),[low,top]=rr(x,L),u=st.un;
   const w=num(s.w),r=num(s.r),f=s.f,nx=e.sets[j+1],box=cardEl.querySelector('.live');
   let msg='',pr='',nw=w;
   if(r&&w>0&&f!=='bad'){const be=bestE1(x.n);s.pr=be>0&&e1(w,r)>be+0.01;if(s.pr)pr='New personal record! '}else s.pr=false;
@@ -1063,7 +1065,7 @@ function stepDone(p,x){if(x.k==='ex')return p.ex[x.i].sets.every(s=>s.d);if(x.k=
 function tile(k,sub,extra){const x=DATA[k];if(!x)return'';return `<div class="tile"><div class="anim" data-k="${k}" data-msg="Loading…"></div><div class="tb"><b>${esc(x.n)}</b><span>${sub}</span>${extra||''}<button class="lnk" data-tool="how" aria-expanded="false">How to</button><div class="drawer" data-d="how" hidden><ol>${x.ins.map(s=>`<li>${esc(s)}</li>`).join('')}</ol></div></div></div>`}
 function exStep(i){const p=cur,e=p.ex[i],x=DATA[e.k];
   return card(e.k,{no:i+1,lab:e.lab,map:true,tools:true,cls:e.sets.every(s=>s.d)?' alldone':'',notes:noteIn(e.k),
-    body:`<div class="today${e.up?' up':''}"><strong>${esc(e.head||'')}</strong>${e.msg?`<span>${esc(e.msg)}</span>`:`<span>${isBW(x)?'Do clean reps; stop when form slips.':`Start light. Do ${lvOf(p.lv)[5]} reps and tap how it felt. The app steps you up from there.`}</span>`}</div>`+warmSets(e)+setRows(e,i),
+    body:`<div class="today${e.up?' up':''}"><strong>${esc(e.head||'')}</strong>${e.msg?`<span>${esc(e.msg)}</span>`:`<span>${isBW(x)?'Do clean reps; stop when form slips.':`Start light. Do ${rr(x,lvOf(p.lv))[0]} reps and tap how it felt. The app steps you up from there.`}</span>`}</div>`+warmSets(e)+setRows(e,i),
     btns:`<button class="btn" data-add="${i}">+ Set</button><button class="btn" data-rm="${i}">− Set</button><button class="btn" data-swap="${i}">Swap</button>${isBW(x)?'':`<button class="btn" data-floor="${i}">${st.floor[x.n]!==undefined?'Lightest: '+fmtN(st.floor[x.n]):'Can’t go lighter'}</button>`}${x.e==='machine'?`<button class="btn" data-plated="${i}">${isPlated(x)?'Not plate-loaded':'Plate-loaded'}</button>`:''}<button class="btn warnb" data-pain="${i}">Hurts</button>`})}
 function renderStepper(){const p=cur,S=steps(p),si=p.step||0;const el=$('stepper');if(!el)return;
   el.innerHTML=S.map((x,j)=>`<button class="stp${j===si?' on':''}${stepDone(p,x)&&j!==si?' ok':''}" data-goto="${j}" aria-label="${esc(x.lab)}${stepDone(p,x)?' (done)':''}"${j===si?' aria-current="step"':''}>${esc(x.ch)}</button>`).join('');
@@ -1088,7 +1090,7 @@ function renderPlan(){
       <p class="small mute" style="margin:0">Saves the sets you logged and your cardio rounds. Next workout's weights and cardio come from this.</p>
       <div class="acts"><button class="btn pri" id="finish" style="min-height:52px;flex:1">Finish and save</button><button class="btn warnb" id="discard">Discard</button></div><p class="small" id="finMsg"></p></div>
       <p class="small mute">Demos and instructions from the public-domain <a href="https://github.com/yuhonas/free-exercise-db" target="_blank" rel="noopener" style="color:inherit">Free Exercise DB</a>.</p>`}
-  o.innerHTML=`<div class="wkhead"><div class="wkline"><div><h2>${esc(title)}</h2><div class="meta">${p.with&&p.with.length?`With <span data-wn="${esc(p.with.join(','))}"></span> · `:''}<span id="clock"></span> <span id="prog">${doneSets} of ${allSets} sets</span>${p.ex.length?` · ${L[5]}-${L[6]} reps`:''}</div></div><button class="qbtn" data-tool="guide" aria-expanded="false" aria-label="How hard should sets feel">?</button></div>
+  o.innerHTML=`<div class="wkhead"><div class="wkline"><div><h2>${esc(title)}</h2><div class="meta">${p.with&&p.with.length?`With <span data-wn="${esc(p.with.join(','))}"></span> · `:''}<span id="clock"></span> <span id="prog">${doneSets} of ${allSets} sets</span>${p.ex.length&&!aimOf().split?` · ${L[5]}-${L[6]} reps`:''}</div></div><button class="qbtn" data-tool="guide" aria-expanded="false" aria-label="How hard should sets feel">?</button></div>
     <div class="stepper" id="stepper"></div>
     <div class="drawer" data-d="guide" hidden><p class="small" style="margin:0 0 6px">After each set, tap how it felt. That's what picks your next weight.</p>${effGuide()}<p class="small mute" style="margin:0">${p.lv==='b'?'Aim for Good on most sets. Hard is fine on the last set.':'Aim for Good to Hard on working sets.'}</p></div>
     ${p.check&&p.check.feel==='tired'?'<p class="note gold">Low-energy day: everything is a little lighter today.</p>':''}
@@ -1194,9 +1196,9 @@ function renderSetup(){
   $('pg').innerHTML=Object.keys(PROGS).map(k=>`<button data-v="${k}" aria-pressed="${st.prog===k}">${PROGS[k].name}</button>`).join('');
   $('pgInfo').textContent=st.prog==='ppl'?(st.goal<4?'Push, pull, then legs. At '+st.goal+' days a week each muscle gets trained once a week. It works best at 4-6 days a week.':'Push, pull, then legs, repeating.'):'Day A, B, C, repeating. Every workout hits your whole body, so each muscle gets trained 2-3 times a week.';
   $('aim').innerHTML=Object.entries(AIMS).map(([k,a])=>`<button data-v="${k}" aria-pressed="${st.aim===k}"><b>${a.lab}</b><span>${a.sub}</span></button>`).join('');
-  $('aimInfo').textContent='Just for you. In a shared workout you each do the same exercises with your own reps, weights and rest.';
+  $('aimInfo').textContent=(st.aim==='lean'?'Getting lean comes mostly from food: eat a little less than you burn and get plenty of protein. The lifting keeps you strong and holds on to muscle while the fat comes off. Log your weight weekly in Progress. ':'')+'Just for you. In a shared workout you each do the same exercises with your own reps, weights and rest.';
   $('lv').innerHTML=LV.map(l=>`<button data-v="${l[0]}" aria-pressed="${st.lv===l[0]}">${l[1]}</button>`).join('');
-  const L=lvl();$('lvInfo').textContent=`${L[3]} sets on big lifts, ${L[4]} on smaller ones · ${L[5]}-${L[6]} reps · ${L[7]} s rest · about ${recH()} h to recover`;
+  const L=lvl();const sp=aimOf().split&&aimOf().split[L[0]];$('lvInfo').textContent=`${L[3]} sets on big lifts, ${L[4]} on smaller ones · ${sp?`big lifts ${sp.c[0]}-${sp.c[1]} reps, smaller ${sp.o[0]}-${sp.o[1]}`:`${L[5]}-${L[6]} reps`} · ${L[7]} s rest · about ${recH()} h to recover`;
   $('un').innerHTML=['lb','kg'].map(u=>`<button data-v="${u}" aria-pressed="${st.un===u}">${u}</button>`).join('');
   $('gl').innerHTML=[2,3,4,5].map(g=>`<button data-v="${g}" aria-pressed="${st.goal===g}">${g}</button>`).join('');
   $('eqN').textContent=st.eq.length+' selected';$('tm').value=st.tm;$('tmL').textContent=st.tm+' min';
