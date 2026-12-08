@@ -1,7 +1,7 @@
 /* Workout Builder offline support.
    Page, config and backend: network first so updates show up right away, cached copy when offline.
    Exercise data, demos and Firebase library: cached after first load. */
-const V = 'wb-v16';
+const V = 'wb-v17';
 const CORE = ['./', 'index.html', 'data.json', 'backend.js', 'firebase-config.js', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png'];
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(V).then(c => c.addAll(CORE.map(u => new Request(u, { cache: 'reload' })))).then(() => self.skipWaiting()));

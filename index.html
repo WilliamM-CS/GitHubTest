@@ -63,7 +63,9 @@ main{max-width:860px;margin:0 auto;padding:16px max(4vw,12px)}
 .chips{display:flex;flex-wrap:wrap;gap:8px}
 .chip{min-height:44px;padding:8px 14px;border-radius:999px;border:1.5px solid var(--line);background:transparent;cursor:pointer;font-weight:600}
 .chip[aria-pressed=true]{background:var(--acc);border-color:var(--acc);color:var(--on-acc)}
-.presets{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}
+.presets{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin-bottom:10px}
+.presets button{width:100%}
+#mach .chip,#avoid .chip{min-height:36px;padding:6px 12px;font-size:14px}
 .pre{min-height:38px;padding:4px 12px;border-radius:8px;border:0;background:var(--acc2);cursor:pointer;font-size:14px;font-weight:600}
 .seg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border:1.5px solid var(--line);border-radius:12px;overflow:hidden}
 .seg.two{grid-template-columns:repeat(2,minmax(0,1fr))}.seg.four{grid-template-columns:repeat(4,minmax(0,1fr))}
@@ -188,7 +190,7 @@ details h5{margin:8px 0 2px;font-size:14px;color:var(--mute)}
 .setin input{width:100%;min-height:46px;border:1.5px solid var(--line);border-radius:10px;background:var(--bg);padding:6px 8px;font-size:19px;font-weight:700;text-align:center}
 .setin .u{font-size:12px;color:var(--mute);display:block;text-align:center;margin-top:-4px}
 .eff{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
-.eff button{min-height:42px;border-radius:10px;border:1.5px solid var(--line);background:var(--card);font-weight:700;font-size:14px;cursor:pointer;padding:0 4px}
+.eff button{min-height:42px;border-radius:10px;border:1.5px solid var(--line);background:var(--card);font-weight:700;font-size:13.5px;cursor:pointer;padding:0 2px;white-space:nowrap;letter-spacing:-.01em}
 .eff button[aria-pressed=true][data-f=easy]{background:var(--acc);border-color:var(--acc);color:var(--on-acc)}
 .eff button[aria-pressed=true][data-f=good]{background:var(--ok);border-color:var(--ok);color:#06241a}
 .eff button[aria-pressed=true][data-f=hard]{background:var(--gold);border-color:var(--gold);color:#241a00}
@@ -314,9 +316,10 @@ body.inwk{padding-bottom:calc(150px + env(safe-area-inset-bottom))}
 .drawer{padding:10px 12px;border-radius:12px;background:var(--card2);border:1px solid var(--line);font-size:15px}
 .drawer[hidden]{display:none}.drawer ol,.drawer ul{margin:4px 0;padding-left:20px}.drawer h5{margin:6px 0 2px;font-size:14px;color:var(--mute)}
 .tiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
-.tile{background:var(--card);border:1px solid var(--line);border-radius:14px;overflow:hidden;display:grid;align-content:start}
+.tile{background:var(--card);border:1px solid var(--line);border-radius:14px;overflow:hidden;display:flex;flex-direction:column}
 .tile .anim{min-height:110px;background:var(--photo)}.tile .anim img{max-height:130px}
-.tb{padding:8px 10px 10px;display:grid;gap:4px}.tb b{font:800 18px/1.05 "Barlow Condensed",sans-serif}.tb span{font-size:13px;color:var(--mute)}
+.tb{padding:8px 10px 10px;display:flex;flex-direction:column;gap:4px;flex:1}
+.tb .tfoot{margin-top:auto;display:grid;gap:4px;padding-top:4px}.tb b{font:800 18px/1.05 "Barlow Condensed",sans-serif}.tb span{font-size:13px;color:var(--mute)}
 .lnk{background:none;border:0;color:var(--acc-hi);font-weight:700;padding:4px 0;text-align:left;font-size:14px;cursor:pointer}
 .finsum{display:grid;gap:8px}
 details.hw{border-top:1px solid var(--line);padding:4px 0}details.hw:first-child{border-top:0}
@@ -411,7 +414,7 @@ const CDT={
  'Bicycling, Stationary':{lab:'Bike',a:'Level',min:1,max:20,base:{b:[[6],[3]],i:[[8],[4]],e:[[11],[5]]}},
  'Elliptical Trainer':{lab:'Elliptical',a:'Level',min:1,max:20,base:{b:[[6],[3]],i:[[8],[4]],e:[[11],[5]]}},
  'Rowing, Stationary':{lab:'Rower',a:'Level',min:1,max:10,base:{b:[[5],[3]],i:[[6],[3]],e:[[7],[4]]}}};
-const IVFEEL=[['easy','Easy'],['good','Good'],['hard','Hard'],['stop','Had to stop']];
+const IVFEEL=[['easy','Easy'],['good','Good'],['hard','Hard'],['stop','Stopped']];
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const shuf=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]]}return a};
@@ -1008,7 +1011,7 @@ function renderStart(){
       ${easyActive()?`<p class="note green">Easy week is on: a step lighter and one less set so your body can catch up.</p>`:easyDue()?`<p class="note gold">You've trained hard for about 5 weeks. An easy week now helps you keep improving without getting hurt. <button class="btn" id="easyGo">Start easy week</button></p>`:''}
       ${partnerStarted?`<p class="note"><span data-pn></span> already started ${esc(PROGRAM[p.day].name)} today. Join to do the same exercises with your own weights and rest.</p><button class="go" id="joinP">Join workout</button>`
         :`<button class="go" id="startW">Start ${esc(PROGRAM[day].name)}</button>`}
-      <div class="acts"><button class="btn" id="cdOnly">Cardio-only day</button></div>
+      <button class="btn" id="cdOnly" style="width:100%;margin-top:10px">Cardio-only day instead</button>
     </div>`;
   }
   o.querySelectorAll('[data-pn]').forEach(async el=>{el.textContent=await nameOf(p&&p.by)});
@@ -1063,7 +1066,7 @@ function cardioCard(){
 }
 function steps(p){const a=[];if(p.ex.length)a.push({k:'warm',lab:'Warm-up',ch:'Warm'});p.ex.forEach((e,i)=>a.push({k:'ex',i,lab:DATA[e.k].n,ch:String(i+1)}));if(p.cd)a.push({k:'cardio',lab:'Cardio',ch:'Cardio'});if(p.st.length)a.push({k:'stretch',lab:'Stretches',ch:'Stretch'});a.push({k:'fin',lab:'Finish',ch:'Done'});return a}
 function stepDone(p,x){if(x.k==='ex')return p.ex[x.i].sets.every(s=>s.d);if(x.k==='cardio')return p.cd.res.filter(Boolean).length>=p.cd.rounds;if(x.k==='warm')return !!p.wuDone;if(x.k==='stretch')return !!p.stDone;return false}
-function tile(k,sub,extra){const x=DATA[k];if(!x)return'';return `<div class="tile"><div class="anim" data-k="${k}" data-msg="Loading…"></div><div class="tb"><b>${esc(x.n)}</b><span>${sub}</span>${extra||''}<button class="lnk" data-tool="how" aria-expanded="false">How to</button><div class="drawer" data-d="how" hidden><ol>${x.ins.map(s=>`<li>${esc(s)}</li>`).join('')}</ol></div></div></div>`}
+function tile(k,sub,extra){const x=DATA[k];if(!x)return'';return `<div class="tile"><div class="anim" data-k="${k}" data-msg="Loading…"></div><div class="tb"><b>${esc(x.n)}</b><span>${sub}</span><div class="tfoot">${extra||''}<button class="lnk" data-tool="how" aria-expanded="false">How to</button></div><div class="drawer" data-d="how" hidden><ol>${x.ins.map(s=>`<li>${esc(s)}</li>`).join('')}</ol></div></div></div>`}
 function exStep(i){const p=cur,e=p.ex[i],x=DATA[e.k];
   return card(e.k,{no:i+1,lab:e.lab,map:true,tools:true,cls:e.sets.every(s=>s.d)?' alldone':'',notes:noteIn(e.k),
     body:`<div class="today${e.up?' up':''}"><strong>${esc(e.head||'')}</strong>${e.msg?`<span>${esc(e.msg)}</span>`:`<span>${isBW(x)?'Do clean reps; stop when form slips.':`Start light. Do ${rr(x,lvOf(p.lv))[0]} reps and tap how it felt. The app steps you up from there.`}</span>`}</div>`+warmSets(e)+setRows(e,i),
@@ -1089,7 +1092,7 @@ function renderPlan(){
       <div class="kpis"><div class="kpi"><b>${doneSets}/${allSets}</b><span>sets logged</span></div><div class="kpi"><b>${p.cd?cdDone+'/'+p.cd.rounds:'—'}</b><span>cardio rounds</span></div><div class="kpi"><b id="finMin">${Math.max(0,Math.floor((Date.now()-p.ts)/60000))}</b><span>minutes</span></div></div>
       ${left.length?`<p class="note gold" style="margin:0">Not finished: ${esc(left.join(', '))}. That's fine; only logged sets are saved.</p>`:'<p class="note green" style="margin:0">Every exercise done. Nice work.</p>'}
       <p class="small mute" style="margin:0">Saves the sets you logged and your cardio rounds. Next workout's weights and cardio come from this.</p>
-      <div class="acts"><button class="btn pri" id="finish" style="min-height:52px;flex:1">Finish and save</button><button class="btn warnb" id="discard">Discard</button></div><p class="small" id="finMsg"></p></div>
+      <div class="acts"><button class="btn warnb" id="discard">Discard workout</button></div><p class="small" id="finMsg"></p></div>
       <p class="small mute">Demos and instructions from the public-domain <a href="https://github.com/yuhonas/free-exercise-db" target="_blank" rel="noopener" style="color:inherit">Free Exercise DB</a>.</p>`}
   o.innerHTML=`<div class="wkhead"><div class="wkline"><div><h2>${esc(title)}</h2><div class="meta">${p.with&&p.with.length?`With <span data-wn="${esc(p.with.join(','))}"></span> · `:''}<span id="clock"></span> <span id="prog">${doneSets} of ${allSets} sets</span>${p.ex.length&&!aimOf().split?` · ${L[5]}-${L[6]} reps`:''}</div></div><button class="qbtn" data-tool="guide" aria-expanded="false" aria-label="How hard should sets feel">?</button></div>
     <div class="stepper" id="stepper"></div>
@@ -1099,7 +1102,7 @@ function renderPlan(){
     ${p.partnerEnded?`<p class="note red"><span data-pend></span> ended this shared workout on their phone. Keep going on your own or discard it on the last step.</p>`:''}
     <div id="pBanner"></div></div>
     <div id="stepBody" class="${stepDir>0?'in-r':stepDir<0?'in-l':''}">${body}</div>
-    <div class="stepnav"><div><button data-step="-1"${si===0?' disabled':''}>‹ Back</button>${si<S.length-1?`<button class="pri" data-step="1">Next: ${esc(S[si+1].lab)} ›</button>`:`<button class="pri" data-fin>Finish and save</button>`}</div></div>`;
+    <div class="stepnav"><div><button data-step="-1"${si===0?' disabled':''}>‹ Back</button>${si<S.length-1?`<button class="pri" data-step="1">Next: ${esc(S[si+1].lab)} ›</button>`:`<button class="pri" id="finish">Finish and save</button>`}</div></div>`;
   stepDir=0;renderStepper();loadImgs(o);tickClock();renderPartnerLines();
   o.querySelectorAll('[data-wn]').forEach(async el=>{const ns=await Promise.all(el.dataset.wn.split(',').map(nameOf));el.textContent=ns.join(', ')});
   if(p.partnerEnded)o.querySelectorAll('[data-pend]').forEach(async el=>{el.textContent=await nameOf(p.planBy)});
@@ -1197,7 +1200,7 @@ function renderSetup(){
   $('pg').innerHTML=Object.keys(PROGS).map(k=>`<button data-v="${k}" aria-pressed="${st.prog===k}">${PROGS[k].name}</button>`).join('');
   $('pgInfo').textContent=st.prog==='ppl'?(st.goal<4?'Push, pull, then legs. At '+st.goal+' days a week each muscle gets trained once a week. It works best at 4-6 days a week.':'Push, pull, then legs, repeating.'):'Day A, B, C, repeating. Every workout hits your whole body, so each muscle gets trained 2-3 times a week.';
   $('aim').innerHTML=Object.entries(AIMS).map(([k,a])=>`<button data-v="${k}" aria-pressed="${st.aim===k}"><b>${a.lab}</b><span>${a.sub}</span></button>`).join('');
-  $('aimInfo').textContent=(st.aim==='lean'||st.aim==='fatloss'?'Getting lean comes mostly from food: eat a little less than you burn and get plenty of protein. The lifting keeps you strong and holds on to muscle while the fat comes off. Log your weight weekly in Progress. ':'')+'Just for you. In a shared workout you each do the same exercises with your own reps, weights and rest.';
+  $('aimInfo').textContent=(st.aim==='lean'||st.aim==='fatloss'?'Tip: losing fat comes mostly from food. Eat a little less than you burn and get plenty of protein; the lifting holds on to your muscle. ':'')+'Your goal is yours only; partners can pick a different one.';
   $('lv').innerHTML=LV.map(l=>`<button data-v="${l[0]}" aria-pressed="${st.lv===l[0]}">${l[1]}</button>`).join('');
   const L=lvl();const sp=aimOf().split&&aimOf().split[L[0]];$('lvInfo').textContent=`${L[3]} sets on big lifts, ${L[4]} on smaller ones · ${sp?`big lifts ${sp.c[0]}-${sp.c[1]} reps, smaller ${sp.o[0]}-${sp.o[1]}`:`${L[5]}-${L[6]} reps`} · ${L[7]} s rest · about ${recH()} h to recover`;
   $('un').innerHTML=['lb','kg'].map(u=>`<button data-v="${u}" aria-pressed="${st.un===u}">${u}</button>`).join('');
@@ -1373,7 +1376,6 @@ planEl.addEventListener('click',e=>{
   if(t.dataset.step){goStep((cur.step||0)+(+t.dataset.step));return}
   if(t.dataset.goto!==undefined){goStep(+t.dataset.goto);return}
   if(t.dataset.plated!==undefined){const x=DATA[cur.ex[+t.dataset.plated].k],on=isPlated(x);st.plated=st.plated.filter(n=>n!==x.n);st.unplated=st.unplated.filter(n=>n!==x.n);if(on){if(PLATED_RE.test(x.n))st.unplated.push(x.n)}else st.plated.push(x.n);saveSettings();renderPlan();const c=document.querySelector('#stepBody .ex');if(c){const d=c.querySelector('.drawer[data-d=more]'),b=c.querySelector('[data-tool=more]');if(d){d.hidden=false;b.setAttribute('aria-expanded','true')}}return}
-  if(t.hasAttribute('data-fin')){const f=$('finish');if(f)f.click();return}
   if(t.dataset.tool){const box=t.closest('.ex,.tile,.wkhead');const d=box&&box.querySelector(`.drawer[data-d="${t.dataset.tool}"]`);if(!d)return;const open=d.hidden;
     box.querySelectorAll(':scope .drawer').forEach(x=>{if(x.closest('.ex,.tile,.wkhead')===box)x.hidden=true});box.querySelectorAll('[data-tool]').forEach(b=>{if(b.closest('.ex,.tile,.wkhead')===box)b.setAttribute('aria-expanded','false')});
     d.hidden=!open;t.setAttribute('aria-expanded',String(open));return}
