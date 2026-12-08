@@ -13,3 +13,9 @@ Live at: https://williamm-cs.github.io/GitHubTest/ (after GitHub Pages is turned
 Until step 4 is done, the app still works and saves to each phone only.
 
 Exercise photos and instructions: public-domain Free Exercise DB (github.com/yuhonas/free-exercise-db).
+
+
+## Credits
+
+- Exercise photos and instructions: Free Exercise DB (public domain).
+- Muscle map shapes: [Body Muscles](https://github.com/vulovix/body-muscles), Copyright 2024 Ivan Vulović, Apache License 2.0. Recoloured and adapted (women's variant).
