@@ -208,6 +208,12 @@
     me: () => me,
     inviteUrl: () => (grp && grp.code ? location.origin + location.pathname + '?join=' + grp.code : ''),
     switchPerson: () => { save(KP, null); wipeLocal(); location.reload(); },
+    /* public directory shared by every group: usernames and stats people chose to share */
+    pub: {
+      get: async id => { await ready; return raw.get('t/wb-public-friend-directory-v1/u/' + id); },
+      set: async (id, d) => { await ready; return raw.set('t/wb-public-friend-directory-v1/u/' + id, d); },
+      del: async id => { await ready; return fsMod.deleteDoc(fsMod.doc(fdb, 't/wb-public-friend-directory-v1/u/' + id)); }
+    },
     leave: () => { save(KP, null); save(KG, null); wipeLocal(); location.href = location.pathname; }
   };
   window.claude = { use: async name => { const ok = await ready; if (!ok) return null; return name === 'db' ? db : name === 'user' ? user : null; } };
