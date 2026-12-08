@@ -258,8 +258,8 @@ button{-webkit-tap-highlight-color:transparent;transition:transform .08s ease,ba
 button:active:not(:disabled){transform:scale(.97)}
 .acc>div,.acc>.step{animation:fadeUp .18s ease-out}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
-.aims{display:grid;gap:8px}
-.aims button{display:grid;gap:2px;text-align:left;padding:12px 14px;border-radius:14px;border:1.5px solid var(--line);background:var(--card2);cursor:pointer;color:inherit}
+.aims{display:grid;gap:8px;grid-template-columns:repeat(2,minmax(0,1fr))}
+.aims button{display:grid;align-content:start;gap:2px;text-align:left;padding:12px 14px;border-radius:14px;border:1.5px solid var(--line);background:var(--card2);cursor:pointer;color:inherit}
 .aims button b{font:800 20px/1.1 "Barlow Condensed",sans-serif}.aims button span{font-size:13px;color:var(--mute)}
 .aims button[aria-pressed=true]{border-color:var(--acc-hi);background:var(--acc2)}.aims button[aria-pressed=true] b{color:var(--acc-hi)}
 .plates{margin:0 0 10px;padding:12px 14px;border-radius:14px;background:var(--card2);border:1.5px solid var(--line);display:grid;gap:8px;font-size:15px}
@@ -424,7 +424,7 @@ const num=v=>{const n=parseFloat(v);return isFinite(n)?n:0};
 const fmtN=n=>String(Math.round(n*10)/10);
 
 let st={bwLog:[],noMachine:[],smithBar:'',recapSeen:0,sex:'',age:'',bw:'',pfSkip:false,skin:'midnight',onb:false,notes:{},floor:{},prog:'full',eq:EQPRE['Planet Fitness'],lv:'b',tm:60,goal:3,cd:'Stairmaster',un:'lb',avoid:[],duo:'',crew:null,aim:'muscle',alert:{sound:true,vib:true,warn:true,turn:true,notify:false},plated:[],unplated:[],uname:'',utok:'',share:false,friends:[],easyFrom:0,...LS.get('wb-settings',{})};
-function fixSt(){['mu','auto','pt'].forEach(k=>delete st[k]);if(st.tm<45)st.tm=45;if(!Array.isArray(st.avoid))st.avoid=[];if(!st.notes||typeof st.notes!=='object')st.notes={};if(!st.floor||typeof st.floor!=='object')st.floor={};if(!SKINS.some(s=>s[0]===st.skin))st.skin='midnight';if(st.cd!=='none'&&!CDT[st.cd])st.cd='Stairmaster';if(!Array.isArray(st.bwLog))st.bwLog=[];if(!Array.isArray(st.noMachine))st.noMachine=[];if(!st.alert||typeof st.alert!=='object')st.alert={sound:true,vib:true,warn:true,turn:true,notify:false};['plated','unplated','friends'].forEach(k=>{if(!Array.isArray(st[k]))st[k]=[]});if(!['strength','muscle','lean'].includes(st.aim))st.aim='muscle'}
+function fixSt(){['mu','auto','pt'].forEach(k=>delete st[k]);if(st.tm<45)st.tm=45;if(!Array.isArray(st.avoid))st.avoid=[];if(!st.notes||typeof st.notes!=='object')st.notes={};if(!st.floor||typeof st.floor!=='object')st.floor={};if(!SKINS.some(s=>s[0]===st.skin))st.skin='midnight';if(st.cd!=='none'&&!CDT[st.cd])st.cd='Stairmaster';if(!Array.isArray(st.bwLog))st.bwLog=[];if(!Array.isArray(st.noMachine))st.noMachine=[];if(!st.alert||typeof st.alert!=='object')st.alert={sound:true,vib:true,warn:true,turn:true,notify:false};['plated','unplated','friends'].forEach(k=>{if(!Array.isArray(st[k]))st[k]=[]});if(!['strength','muscle','lean','fatloss','endurance','general'].includes(st.aim))st.aim='muscle'}
 fixSt();
 let hist=LS.get('wb-hist',[]);
 let cur=LS.get('wb-cur',null);if(cur&&(!Array.isArray(cur.ex)||!cur.day))cur=null;
@@ -432,9 +432,12 @@ if(cur)cur.ex.forEach(e=>e.sets.forEach(s=>{if(s.d&&!s.f)s.f='good'}));
 let progTab='week';
 let DATA=[],BYNAME={},db=null,uid=null,col=null,userNS=null,duo=null,duoUnsub=null,names={},plive={},liveSubs={};
 /* training goal: changes rep range, rest and sets on top of the level */
-const AIMS={strength:{lab:'Get stronger',sub:'Heavier weights, fewer reps, longer rest',reps:{b:[6,8],i:[5,8],e:[4,6]},rest:60,setsC:1,cardio:-2},
-  muscle:{lab:'Build muscle',sub:'Moderate weights, 8-12 reps',reps:null,rest:0,setsC:0,cardio:0},
-  lean:{lab:'Lean and strong',sub:'Lose fat, get stronger, add muscle without bulking',reps:null,split:{b:{c:[8,10],o:[10,15]},i:{c:[6,10],o:[10,15]},e:{c:[6,10],o:[10,15]}},rest:-15,setsC:0,cardio:3}};
+const AIMS={strength:{lab:'Get stronger',sub:'Higher maxes. Heavy weights, 4-8 reps, long rest',reps:{b:[6,8],i:[5,8],e:[4,6]},rest:60,setsC:1,cardio:-2},
+  muscle:{lab:'Build muscle',sub:'Bigger muscles. Moderate weights, 8-12 reps',reps:null,rest:0,setsC:0,cardio:0},
+  lean:{lab:'Lean and strong',sub:'Lose fat, get stronger, add muscle without bulking',reps:null,split:{b:{c:[8,10],o:[10,15]},i:{c:[6,10],o:[10,15]},e:{c:[6,10],o:[10,15]}},rest:-15,setsC:0,cardio:3},
+  fatloss:{lab:'Lose weight',sub:'Keep muscle while the scale drops. Short rest, extra cardio',reps:{b:[10,12],i:[8,12],e:[8,12]},rest:-30,setsC:0,cardio:6},
+  endurance:{lab:'Endurance',sub:'Last longer. Light weights, 15-20 reps, quick rest',reps:{b:[15,20],i:[15,20],e:[15,20]},rest:-40,setsC:0,cardio:4},
+  general:{lab:'General fitness',sub:'Stay healthy and active. A bit of everything',reps:{b:[10,15],i:[8,15],e:[8,15]},rest:-15,setsC:0,cardio:2}};
 const aimOf=()=>AIMS[st.aim]||AIMS.muscle;
 function aimAdj(l){if(!l)return l;const a=aimOf(),o=l.slice();if(a.reps)[o[5],o[6]]=a.reps[l[0]];o[7]=Math.max(45,l[7]+a.rest);o[3]=Math.min(5,l[3]+a.setsC);return o}
 const lvl=()=>aimAdj(LV.find(l=>l[0]===st.lv)||LV[0]);
@@ -1196,7 +1199,7 @@ function renderSetup(){
   $('pg').innerHTML=Object.keys(PROGS).map(k=>`<button data-v="${k}" aria-pressed="${st.prog===k}">${PROGS[k].name}</button>`).join('');
   $('pgInfo').textContent=st.prog==='ppl'?(st.goal<4?'Push, pull, then legs. At '+st.goal+' days a week each muscle gets trained once a week. It works best at 4-6 days a week.':'Push, pull, then legs, repeating.'):'Day A, B, C, repeating. Every workout hits your whole body, so each muscle gets trained 2-3 times a week.';
   $('aim').innerHTML=Object.entries(AIMS).map(([k,a])=>`<button data-v="${k}" aria-pressed="${st.aim===k}"><b>${a.lab}</b><span>${a.sub}</span></button>`).join('');
-  $('aimInfo').textContent=(st.aim==='lean'?'Getting lean comes mostly from food: eat a little less than you burn and get plenty of protein. The lifting keeps you strong and holds on to muscle while the fat comes off. Log your weight weekly in Progress. ':'')+'Just for you. In a shared workout you each do the same exercises with your own reps, weights and rest.';
+  $('aimInfo').textContent=(st.aim==='lean'||st.aim==='fatloss'?'Getting lean comes mostly from food: eat a little less than you burn and get plenty of protein. The lifting keeps you strong and holds on to muscle while the fat comes off. Log your weight weekly in Progress. ':'')+'Just for you. In a shared workout you each do the same exercises with your own reps, weights and rest.';
   $('lv').innerHTML=LV.map(l=>`<button data-v="${l[0]}" aria-pressed="${st.lv===l[0]}">${l[1]}</button>`).join('');
   const L=lvl();const sp=aimOf().split&&aimOf().split[L[0]];$('lvInfo').textContent=`${L[3]} sets on big lifts, ${L[4]} on smaller ones · ${sp?`big lifts ${sp.c[0]}-${sp.c[1]} reps, smaller ${sp.o[0]}-${sp.o[1]}`:`${L[5]}-${L[6]} reps`} · ${L[7]} s rest · about ${recH()} h to recover`;
   $('un').innerHTML=['lb','kg'].map(u=>`<button data-v="${u}" aria-pressed="${st.un===u}">${u}</button>`).join('');
